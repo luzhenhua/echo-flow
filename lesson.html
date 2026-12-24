@@ -222,7 +222,28 @@
     </div>
     <div id="searchLiveRegion" class="sr-only" aria-live="polite" role="status"></div>
 
-    <main class="sentences" id="sentences"></main>
+    <div class="lesson-layout">
+      <main class="sentences" id="sentences"></main>
+      <aside class="sentence-notes" id="notesPanel" aria-label="本句笔记">
+        <div class="notes-empty" id="notesEmpty">点击一句话后，在这里记录本句笔记</div>
+        <div class="notes-content" id="notesContent" hidden>
+          <h2 class="notes-title">本句笔记</h2>
+          <div class="notes-sentence" id="notesSentence"></div>
+          <div class="notes-section-head"><strong>生词</strong><button type="button" class="notes-add-btn" id="notesAddBtn">＋ 添加生词</button></div>
+          <form class="notes-add-form" id="notesAddForm" hidden>
+            <input id="notesWordInput" type="text" placeholder="输入单词" autocomplete="off" aria-label="单词">
+            <button type="submit">添加</button><button type="button" class="notes-cancel-btn" id="notesCancelBtn">取消</button>
+          </form>
+          <div class="notes-vocab-list" id="notesVocabList"></div>
+          <div class="notes-section-head"><strong>我的笔记</strong></div>
+          <textarea class="notes-textarea" id="notesText" placeholder="记录语法、理解、搭配或自己的例句"></textarea>
+          <div class="notes-save-state" id="notesSaveState">自动保存到本机</div>
+        </div>
+      </aside>
+    </div>
+    <div id="wordSelectionMenu" class="word-selection-menu" hidden>
+      <button type="button" id="addSelectedWordBtn">＋ 添加为生词</button>
+    </div>
     <div id="playerLiveRegion" class="sr-only" aria-live="polite" role="status"></div>
     <div class="lesson-nav">
       <a id="prevLesson" class="btn-nav prev" href="#">上一课</a>
