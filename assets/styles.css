@@ -4111,3 +4111,4 @@ body.dark-theme .update-toast {
   .sentence-notes { position: relative; top: auto; margin: 0 auto 110px; max-width: var(--content-max); }
 }
 .notes-vocab-empty { color: var(--muted); font-size: 13px; line-height: 1.5; padding: 8px 0; }
+.notes-vocab-meta { color: var(--muted); font-size: 12px; margin-top: 6px; min-height: 16px; }
