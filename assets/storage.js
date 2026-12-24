@@ -11,7 +11,8 @@
     'nce_favs',             // 课文收藏
     'nce_recents',          // 最近播放
     'nce_lastpos',          // 播放位置
-    'nce_revealed_sentences' // 已揭示句子（听读模式）
+    'nce_revealed_sentences', // 已揭示句子（听读模式）
+    'nce_sentence_notes_v1' // 每句笔记与生词
   ];
   const SETTINGS_KEYS = [
     'readMode',             // 阅读模式
@@ -36,7 +37,7 @@
   const ALL_DATA_KEYS = [...USER_DATA_KEYS, ...SETTINGS_KEYS, ...TTS_KEYS];
   const JSON_KEYS = new Set([
     'nce_sentence_favs_v1', 'nce_favs', 'nce_recents',
-    'nce_lastpos', 'nce_revealed_sentences', 'nce_shortcuts'
+    'nce_lastpos', 'nce_revealed_sentences', 'nce_sentence_notes_v1', 'nce_shortcuts'
   ]);
 
   // --------------------------
@@ -141,6 +142,10 @@
     if (ud['nce_recents']) {
       const arr = Array.isArray(ud['nce_recents']) ? ud['nce_recents'] : [];
       if (arr.length) parts.push(`${arr.length} 条最近播放`);
+    }
+    if (ud['nce_sentence_notes_v1'] && typeof ud['nce_sentence_notes_v1'] === 'object') {
+      const n = Object.keys(ud['nce_sentence_notes_v1']).length;
+      if (n) parts.push(`${n} 课笔记`);
     }
     if (ud['nce_lastpos'] && typeof ud['nce_lastpos'] === 'object') {
       const n = Object.keys(ud['nce_lastpos']).length;
