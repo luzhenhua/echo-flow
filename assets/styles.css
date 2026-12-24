@@ -4060,3 +4060,54 @@ body.dark-theme .update-toast {
   font-size: 13px;
   color: var(--muted);
 }
+
+/* Sentence notes desktop workspace */
+.lesson-layout {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 780px) 360px;
+  gap: 24px;
+  align-items: start;
+}
+.lesson-layout .sentences { max-width: none; margin: 0; min-width: 0; }
+.sentence-notes {
+  position: sticky;
+  top: 24px;
+  min-height: 260px;
+  padding: 20px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+.notes-empty { color: var(--muted); font-size: 14px; line-height: 1.6; text-align: center; padding: 74px 20px; }
+.notes-title { margin: 0 0 14px; font-size: 20px; }
+.notes-sentence { padding: 12px 14px; background: var(--surface); border-radius: 10px; color: var(--muted); font-size: 14px; line-height: 1.55; margin-bottom: 18px; }
+.notes-section-head { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 10px; font-size: 15px; }
+.notes-add-btn { border: 0; border-radius: 8px; padding: 7px 10px; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); cursor: pointer; }
+.notes-add-form { display: flex; gap: 6px; margin: 0 0 10px; }
+.notes-add-form input { flex: 1; min-width: 0; border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 8px; padding: 8px 9px; }
+.notes-add-form button { border: 0; border-radius: 8px; padding: 0 9px; background: var(--text); color: var(--bg); cursor: pointer; }
+.notes-add-form .notes-cancel-btn { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+.notes-vocab-card { border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 9px; }
+.notes-vocab-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.notes-vocab-word { font-weight: 700; font-size: 17px; word-break: break-word; }
+.notes-vocab-actions { display: flex; gap: 4px; }
+.notes-icon-btn { width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--surface); color: var(--text); cursor: pointer; }
+.notes-icon-btn:hover { background: var(--border); }
+.notes-vocab-input, .notes-vocab-note { width: 100%; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); padding: 8px; margin-top: 8px; font: inherit; }
+.notes-vocab-note { min-height: 52px; resize: vertical; }
+.notes-textarea { width: 100%; min-height: 112px; resize: vertical; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); padding: 10px; font: inherit; line-height: 1.5; }
+.notes-save-state { text-align: right; font-size: 12px; color: var(--muted); margin-top: 7px; }
+.word-selection-menu { position: fixed; z-index: 10000; padding: 4px; background: var(--text); border-radius: 9px; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+.word-selection-menu button { border: 0; background: transparent; color: var(--bg); padding: 7px 10px; cursor: pointer; font-size: 13px; white-space: nowrap; }
+.en { user-select: text; }
+@media (max-width: 1100px) {
+  .lesson-layout { grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; }
+}
+@media (max-width: 820px) {
+  .lesson-layout { display: block; }
+  .sentence-notes { position: relative; top: auto; margin: 0 auto 110px; max-width: var(--content-max); }
+}
+.notes-vocab-empty { color: var(--muted); font-size: 13px; line-height: 1.5; padding: 8px 0; }
