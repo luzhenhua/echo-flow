@@ -195,19 +195,6 @@
     const dataExportBtn = qs('#dataExportBtn');
     const dataImportBtn = qs('#dataImportBtn');
     const dataImportFile = qs('#dataImportFile');
-    const notesPanel = qs('#notesPanel');
-    const notesEmpty = qs('#notesEmpty');
-    const notesContent = qs('#notesContent');
-    const notesSentence = qs('#notesSentence');
-    const notesVocabList = qs('#notesVocabList');
-    const notesText = qs('#notesText');
-    const notesSaveState = qs('#notesSaveState');
-    const notesAddBtn = qs('#notesAddBtn');
-    const notesAddForm = qs('#notesAddForm');
-    const notesWordInput = qs('#notesWordInput');
-    const notesCancelBtn = qs('#notesCancelBtn');
-    const wordSelectionMenu = qs('#wordSelectionMenu');
-    const addSelectedWordBtn = qs('#addSelectedWordBtn');
 
     // --------------------------
     // 移动端浏览器：自动隐藏上下栏（非 PWA）
@@ -312,146 +299,6 @@
     // 句子清单（收藏）
     let sentenceFavs = loadSentenceFavs();
     let sentenceFavSet = new Set(sentenceFavs.map(x => x.id));
-
-    // 本句笔记与生词，按课程和句子索引保存在当前设备
-    const NOTES_KEY = 'nce_sentence_notes_v1';
-    let lessonNotes = loadLessonNotes();
-    let notesIdx = -1;
-    let selectedWord = '';
-
-    function notesLessonKey() { return `${book}/${base}`; }
-    function loadLessonNotes() {
-      try {
-        const all = JSON.parse(localStorage.getItem(NOTES_KEY) || '{}');
-        const value = all[notesLessonKey()] || {};
-        if (!value.sentences || typeof value.sentences !== 'object') value.sentences = {};
-        return value;
-      } catch (_) { return { sentences: {} }; }
-    }
-    function saveLessonNotes() {
-      try {
-        const all = JSON.parse(localStorage.getItem(NOTES_KEY) || '{}');
-        all[notesLessonKey()] = lessonNotes;
-        localStorage.setItem(NOTES_KEY, JSON.stringify(all));
-        if (notesSaveState) notesSaveState.textContent = '已保存到本机';
-      } catch (_) {
-        if (notesSaveState) notesSaveState.textContent = '保存失败，请检查浏览器存储空间';
-      }
-    }
-    function getSentenceNotes(i) {
-      const key = String(i);
-      if (!lessonNotes.sentences[key]) lessonNotes.sentences[key] = { note: '', vocab: [] };
-      const entry = lessonNotes.sentences[key];
-      if (!Array.isArray(entry.vocab)) entry.vocab = [];
-      return entry;
-    }
-    function escapeNotesHtml(value) {
-      return String(value ?? '').replace(/[&<>\"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' }[c]));
-    }
-    function speakWord(word, audioUrl = '') {
-      if (audioUrl) {
-        try {
-          const audio = new Audio(audioUrl);
-          audio.play().catch(() => speakWord(word));
-          return;
-        } catch (_) { }
-      }
-      if (!word || !('speechSynthesis' in window)) { showNotification('当前浏览器不支持发音'); return; }
-      try {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(word);
-        utterance.lang = 'en-US';
-        utterance.rate = 0.82;
-        window.speechSynthesis.speak(utterance);
-      } catch (_) { showNotification('发音失败'); }
-    }
-    async function translateToChinese(text) {
-      if (!text) return '';
-      try {
-        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=en|zh-CN`;
-        const res = await fetch(url, { headers: { Accept: 'application/json' } });
-        if (!res.ok) return '';
-        const data = await res.json();
-        return String(data?.responseData?.translatedText || '').trim();
-      } catch (_) { return ''; }
-    }
-    async function lookupVocabulary(word) {
-      const result = { phonetic: '', partOfSpeech: '', meaning: '', example: '', audioUrl: '', lookupStatus: '' };
-      const apiWord = encodeURIComponent(word.trim().split(/\s+/)[0]);
-      const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${apiWord}`, { headers: { Accept: 'application/json' } });
-      if (!res.ok) throw new Error('DICTIONARY_NOT_FOUND');
-      const data = await res.json();
-      const entry = Array.isArray(data) ? data[0] : null;
-      if (!entry) throw new Error('DICTIONARY_NOT_FOUND');
-      result.phonetic = entry.phonetic || entry.phonetics?.find(p => p.text)?.text || '';
-      result.audioUrl = entry.phonetics?.find(p => p.audio)?.audio || '';
-      const meaning = entry.meanings?.find(m => m.definitions?.length) || entry.meanings?.[0];
-      result.partOfSpeech = meaning?.partOfSpeech || '';
-      const definition = meaning?.definitions?.[0];
-      const translatedWord = await translateToChinese(word);
-      const translatedDefinition = await translateToChinese(definition?.definition || '');
-      result.meaning = translatedWord && translatedWord.toLowerCase() !== word.toLowerCase() ? translatedWord : (translatedDefinition || definition?.definition || '');
-      result.example = definition?.example || '';
-      return result;
-    }
-    function updateVocabularyCard(vocab) {
-      if (notesIdx < 0) return;
-      const entry = getSentenceNotes(notesIdx);
-      if (!entry.vocab.includes(vocab)) return;
-      saveLessonNotes();
-      renderNotesPanel(notesIdx);
-    }
-
-    function renderNotesPanel(i) {
-      if (!notesPanel || !notesContent || !notesEmpty) return;
-      if (!Number.isInteger(i) || i < 0 || i >= items.length) {
-        notesIdx = -1; notesContent.hidden = true; notesEmpty.hidden = false; return;
-      }
-      notesIdx = i;
-      const item = items[i] || {};
-      const entry = getSentenceNotes(i);
-      notesEmpty.hidden = true; notesContent.hidden = false;
-      if (notesSentence) notesSentence.textContent = item.en || '';
-      if (notesText) notesText.value = entry.note || '';
-      if (notesVocabList) {
-        notesVocabList.innerHTML = entry.vocab.length ? entry.vocab.map((v, vi) => `
-          <div class="notes-vocab-card" data-vocab-index="${vi}">
-            <div class="notes-vocab-head"><span class="notes-vocab-word">${escapeNotesHtml(v.word)}</span>
-              <span class="notes-vocab-actions"><button type="button" class="notes-icon-btn" data-notes-action="speak" title="播放发音" aria-label="播放 ${escapeNotesHtml(v.word)} 的发音" data-audio-url="${escapeNotesHtml(v.audioUrl)}">🔊</button>
-              <button type="button" class="notes-icon-btn" data-notes-action="delete" title="删除生词" aria-label="删除生词">×</button></span>
-            </div>
-            <div class="notes-vocab-meta">${escapeNotesHtml(v.phonetic || '暂无音标')} ${v.partOfSpeech ? ` · ${escapeNotesHtml(v.partOfSpeech)}` : ''} ${v.lookupStatus ? ` · ${escapeNotesHtml(v.lookupStatus)}` : ''}</div>
-            <input class="notes-vocab-input" data-notes-field="meaning" value="${escapeNotesHtml(v.meaning)}" placeholder="中文意思，例如：羽毛球运动" aria-label="${escapeNotesHtml(v.word)} 的意思">
-            <input class="notes-vocab-input" data-notes-field="example" value="${escapeNotesHtml(v.example)}" placeholder="英文例句" aria-label="${escapeNotesHtml(v.word)} 的例句">
-            <textarea class="notes-vocab-note" data-notes-field="note" placeholder="注释、搭配或自己的例句" aria-label="${escapeNotesHtml(v.word)} 的注释">${escapeNotesHtml(v.note)}</textarea>
-          </div>`).join('') : '<div class="notes-vocab-empty">还没有生词。选中句子里的单词即可添加。</div>';
-      }
-    }
-    function addVocabulary(word, sentenceIndex = notesIdx) {
-      const clean = String(word || '').trim().replace(/\s+/g, ' ');
-      if (!clean || sentenceIndex < 0 || sentenceIndex >= items.length) return;
-      const entry = getSentenceNotes(sentenceIndex);
-      if (!entry.vocab.some(v => v.word.toLowerCase() === clean.toLowerCase())) {
-        const vocab = { word: clean, phonetic: '', partOfSpeech: '', meaning: '', example: '', note: '', audioUrl: '', lookupStatus: '查询中…', createdAt: Date.now() };
-        entry.vocab.push(vocab);
-        saveLessonNotes();
-        renderNotesPanel(sentenceIndex);
-        showNotification(`已添加生词：${clean}`);
-        lookupVocabulary(clean).then(data => {
-          Object.assign(vocab, data);
-          updateVocabularyCard(vocab);
-        }).catch(() => {
-          vocab.lookupStatus = '未找到自动释义，可手动填写';
-          updateVocabularyCard(vocab);
-        });
-      } else {
-        renderNotesPanel(sentenceIndex);
-        showNotification('这个生词已经添加过了');
-      }
-      selectedWord = '';
-      if (wordSelectionMenu) wordSelectionMenu.hidden = true;
-      try { window.getSelection()?.removeAllRanges(); } catch (_) { }
-    }
 
     // 速率
     const MIN_RATE = 0.5;
@@ -2324,7 +2171,6 @@
       const prev = listEl.querySelector('.sentence.active'); if (prev) prev.classList.remove('active');
       const cur = listEl.querySelector(`.sentence[data-idx="${i}"]`);
       if (cur) { cur.classList.add('active'); scheduleScrollTo(cur, manual); }
-      renderNotesPanel(i);
     }
 
     // --------------------------
@@ -2455,69 +2301,6 @@
         }
       }, 600);
     }
-    // 选中英文单词后显示“添加为生词”菜单
-    document.addEventListener('mouseup', () => {
-      if (!wordSelectionMenu) return;
-      const selection = window.getSelection();
-      const text = selection ? selection.toString().trim().replace(/\s+/g, ' ') : '';
-      if (!selection || selection.isCollapsed || !text) { wordSelectionMenu.hidden = true; return; }
-      const range = selection.rangeCount ? selection.getRangeAt(0) : null;
-      const node = range && range.commonAncestorContainer;
-      const element = node && (node.nodeType === 1 ? node : node.parentElement);
-      const en = element && element.closest ? element.closest('.sentence .en') : null;
-      if (!en) { wordSelectionMenu.hidden = true; return; }
-      const sentence = en.closest('.sentence');
-      if (!sentence) return;
-      notesIdx = parseInt(sentence.dataset.idx, 10);
-      selectedWord = text;
-      const rect = range.getBoundingClientRect();
-      wordSelectionMenu.style.left = `${Math.max(8, Math.min(window.innerWidth - 160, rect.left))}px`;
-      wordSelectionMenu.style.top = `${Math.max(8, rect.top - 42)}px`;
-      wordSelectionMenu.hidden = false;
-    });
-    document.addEventListener('mousedown', e => {
-      if (wordSelectionMenu && !wordSelectionMenu.contains(e.target)) wordSelectionMenu.hidden = true;
-    });
-    addSelectedWordBtn?.addEventListener('click', () => addVocabulary(selectedWord, notesIdx));
-    notesAddBtn?.addEventListener('click', () => {
-      if (notesAddForm) notesAddForm.hidden = false;
-      notesWordInput?.focus();
-    });
-    notesCancelBtn?.addEventListener('click', () => { if (notesAddForm) notesAddForm.hidden = true; if (notesWordInput) notesWordInput.value = ''; });
-    notesAddForm?.addEventListener('submit', e => {
-      e.preventDefault();
-      addVocabulary(notesWordInput?.value || '', notesIdx);
-      notesAddForm.hidden = true;
-      if (notesWordInput) notesWordInput.value = '';
-    });
-    notesText?.addEventListener('input', () => {
-      if (notesIdx < 0) return;
-      getSentenceNotes(notesIdx).note = notesText.value;
-      saveLessonNotes();
-    });
-    notesPanel?.addEventListener('click', e => {
-      const btn = e.target.closest('[data-notes-action]');
-      if (!btn) return;
-      const card = btn.closest('[data-vocab-index]');
-      if (!card || notesIdx < 0) return;
-      const vi = parseInt(card.dataset.vocabIndex, 10);
-      const entry = getSentenceNotes(notesIdx);
-      const vocab = entry.vocab[vi];
-      if (!vocab) return;
-      if (btn.dataset.notesAction === 'speak') speakWord(vocab.word, btn.dataset.audioUrl || vocab.audioUrl);
-      if (btn.dataset.notesAction === 'delete') { entry.vocab.splice(vi, 1); saveLessonNotes(); renderNotesPanel(notesIdx); }
-    });
-    notesPanel?.addEventListener('input', e => {
-      const field = e.target.closest('[data-notes-field]');
-      const card = e.target.closest('[data-vocab-index]');
-      if (!field || !card || notesIdx < 0) return;
-      const vi = parseInt(card.dataset.vocabIndex, 10);
-      const vocab = getSentenceNotes(notesIdx).vocab[vi];
-      if (!vocab) return;
-      vocab[field.dataset.notesField] = field.value;
-      saveLessonNotes();
-    });
-
     listEl.addEventListener('click', e => {
       // 检查是否点击了收藏按钮
       const favBtn = e.target.closest('.sentence-fav-btn');
@@ -2812,7 +2595,6 @@
       shadowStartIndex = findFirstContentIndex(items, { skipQuestions: true });
 
       render();
-      renderNotesPanel(0);
       touchRecent();
       adjustLastEndIfPossible();
 
