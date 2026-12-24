@@ -348,7 +348,14 @@
     function escapeNotesHtml(value) {
       return String(value ?? '').replace(/[&<>\"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' }[c]));
     }
-    function speakWord(word) {
+    function speakWord(word, audioUrl = '') {
+      if (audioUrl) {
+        try {
+          const audio = new Audio(audioUrl);
+          audio.play().catch(() => speakWord(word));
+          return;
+        } catch (_) { }
+      }
       if (!word || !('speechSynthesis' in window)) { showNotification('当前浏览器不支持发音'); return; }
       try {
         window.speechSynthesis.cancel();
@@ -358,6 +365,43 @@
         window.speechSynthesis.speak(utterance);
       } catch (_) { showNotification('发音失败'); }
     }
+    async function translateToChinese(text) {
+      if (!text) return '';
+      try {
+        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=en|zh-CN`;
+        const res = await fetch(url, { headers: { Accept: 'application/json' } });
+        if (!res.ok) return '';
+        const data = await res.json();
+        return String(data?.responseData?.translatedText || '').trim();
+      } catch (_) { return ''; }
+    }
+    async function lookupVocabulary(word) {
+      const result = { phonetic: '', partOfSpeech: '', meaning: '', example: '', audioUrl: '', lookupStatus: '' };
+      const apiWord = encodeURIComponent(word.trim().split(/\s+/)[0]);
+      const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${apiWord}`, { headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error('DICTIONARY_NOT_FOUND');
+      const data = await res.json();
+      const entry = Array.isArray(data) ? data[0] : null;
+      if (!entry) throw new Error('DICTIONARY_NOT_FOUND');
+      result.phonetic = entry.phonetic || entry.phonetics?.find(p => p.text)?.text || '';
+      result.audioUrl = entry.phonetics?.find(p => p.audio)?.audio || '';
+      const meaning = entry.meanings?.find(m => m.definitions?.length) || entry.meanings?.[0];
+      result.partOfSpeech = meaning?.partOfSpeech || '';
+      const definition = meaning?.definitions?.[0];
+      const translatedWord = await translateToChinese(word);
+      const translatedDefinition = await translateToChinese(definition?.definition || '');
+      result.meaning = translatedWord && translatedWord.toLowerCase() !== word.toLowerCase() ? translatedWord : (translatedDefinition || definition?.definition || '');
+      result.example = definition?.example || '';
+      return result;
+    }
+    function updateVocabularyCard(vocab) {
+      if (notesIdx < 0) return;
+      const entry = getSentenceNotes(notesIdx);
+      if (!entry.vocab.includes(vocab)) return;
+      saveLessonNotes();
+      renderNotesPanel(notesIdx);
+    }
+
     function renderNotesPanel(i) {
       if (!notesPanel || !notesContent || !notesEmpty) return;
       if (!Number.isInteger(i) || i < 0 || i >= items.length) {
@@ -373,11 +417,13 @@
         notesVocabList.innerHTML = entry.vocab.length ? entry.vocab.map((v, vi) => `
           <div class="notes-vocab-card" data-vocab-index="${vi}">
             <div class="notes-vocab-head"><span class="notes-vocab-word">${escapeNotesHtml(v.word)}</span>
-              <span class="notes-vocab-actions"><button type="button" class="notes-icon-btn" data-notes-action="speak" title="播放发音" aria-label="播放 ${escapeNotesHtml(v.word)} 的发音">🔊</button>
+              <span class="notes-vocab-actions"><button type="button" class="notes-icon-btn" data-notes-action="speak" title="播放发音" aria-label="播放 ${escapeNotesHtml(v.word)} 的发音" data-audio-url="${escapeNotesHtml(v.audioUrl)}">🔊</button>
               <button type="button" class="notes-icon-btn" data-notes-action="delete" title="删除生词" aria-label="删除生词">×</button></span>
             </div>
-            <input class="notes-vocab-input" data-notes-field="meaning" value="${escapeNotesHtml(v.meaning)}" placeholder="意思，例如：羽毛球运动" aria-label="${escapeNotesHtml(v.word)} 的意思">
-            <textarea class="notes-vocab-note" data-notes-field="note" placeholder="注释、搭配或例句" aria-label="${escapeNotesHtml(v.word)} 的注释">${escapeNotesHtml(v.note)}</textarea>
+            <div class="notes-vocab-meta">${escapeNotesHtml(v.phonetic || '暂无音标')} ${v.partOfSpeech ? ` · ${escapeNotesHtml(v.partOfSpeech)}` : ''} ${v.lookupStatus ? ` · ${escapeNotesHtml(v.lookupStatus)}` : ''}</div>
+            <input class="notes-vocab-input" data-notes-field="meaning" value="${escapeNotesHtml(v.meaning)}" placeholder="中文意思，例如：羽毛球运动" aria-label="${escapeNotesHtml(v.word)} 的意思">
+            <input class="notes-vocab-input" data-notes-field="example" value="${escapeNotesHtml(v.example)}" placeholder="英文例句" aria-label="${escapeNotesHtml(v.word)} 的例句">
+            <textarea class="notes-vocab-note" data-notes-field="note" placeholder="注释、搭配或自己的例句" aria-label="${escapeNotesHtml(v.word)} 的注释">${escapeNotesHtml(v.note)}</textarea>
           </div>`).join('') : '<div class="notes-vocab-empty">还没有生词。选中句子里的单词即可添加。</div>';
       }
     }
@@ -386,10 +432,18 @@
       if (!clean || sentenceIndex < 0 || sentenceIndex >= items.length) return;
       const entry = getSentenceNotes(sentenceIndex);
       if (!entry.vocab.some(v => v.word.toLowerCase() === clean.toLowerCase())) {
-        entry.vocab.push({ word: clean, meaning: '', note: '', createdAt: Date.now() });
+        const vocab = { word: clean, phonetic: '', partOfSpeech: '', meaning: '', example: '', note: '', audioUrl: '', lookupStatus: '查询中…', createdAt: Date.now() };
+        entry.vocab.push(vocab);
         saveLessonNotes();
         renderNotesPanel(sentenceIndex);
         showNotification(`已添加生词：${clean}`);
+        lookupVocabulary(clean).then(data => {
+          Object.assign(vocab, data);
+          updateVocabularyCard(vocab);
+        }).catch(() => {
+          vocab.lookupStatus = '未找到自动释义，可手动填写';
+          updateVocabularyCard(vocab);
+        });
       } else {
         renderNotesPanel(sentenceIndex);
         showNotification('这个生词已经添加过了');
@@ -2450,7 +2504,7 @@
       const entry = getSentenceNotes(notesIdx);
       const vocab = entry.vocab[vi];
       if (!vocab) return;
-      if (btn.dataset.notesAction === 'speak') speakWord(vocab.word);
+      if (btn.dataset.notesAction === 'speak') speakWord(vocab.word, btn.dataset.audioUrl || vocab.audioUrl);
       if (btn.dataset.notesAction === 'delete') { entry.vocab.splice(vi, 1); saveLessonNotes(); renderNotesPanel(notesIdx); }
     });
     notesPanel?.addEventListener('input', e => {
